@@ -126,29 +126,26 @@ then
 fi
 
 # i686 builds do not produce PDBs, even when requested.
-if test -z "$WITH_PDBS" || test i686 = "$CARCH"
-then
-  if test -n "${SIGNTOOL:-}"
-  then
+if [[ -z "$WITH_PDBS" || "$CARCH" == i686 ]]; then
+  if [[ -n "${SIGNTOOL:-}" ]]; then
     # makepkg strips after build(), which would invalidate our signatures.
     options+=('!strip')
   else
     options+=('strip')
   fi
-elif [[ "$MSYSTEM" == CLANG* ]]
-then
-  pkgname+=("${MINGW_PACKAGE_PREFIX}-${_realname}-pdb")
-  options+=('debug' '!strip')
-  COMPAT_CFLAGS="-gcodeview -fdebug-compilation-dir=."
-  STRIP=llvm-strip
-  STRIP_OPTS=--strip-debug
-  LDFLAGS="-Wl,-pdb=,-Xlink=-pdbsourcepath:." # Ensures that Clang generates PDB files
 else
   pkgname+=("${MINGW_PACKAGE_PREFIX}-${_realname}-pdb")
-  makedepends+=("${MINGW_PACKAGE_PREFIX}-cv2pdb")
   options+=('debug' '!strip')
-  COMPAT_CFLAGS="-gdwarf-4 -gstrict-dwarf" # cv2pdb cannot really handle DWARF5 yet
-  STRIP="${BASH_SOURCE%/*}/src/cv2pdb-strip"
+  if [[ "$MSYSTEM" == CLANG* ]]; then
+    COMPAT_CFLAGS="-gcodeview -fdebug-compilation-dir=."
+    STRIP=llvm-strip
+    STRIP_OPTS=--strip-debug
+    LDFLAGS="-Wl,-pdb=,-Xlink=-pdbsourcepath:." # Ensures that Clang generates PDB files
+  else
+    makedepends+=("${MINGW_PACKAGE_PREFIX}-cv2pdb")
+    COMPAT_CFLAGS="-gdwarf-4 -gstrict-dwarf" # cv2pdb cannot really handle DWARF5 yet
+    STRIP="${BASH_SOURCE%/*}/src/cv2pdb-strip"
+  fi
 fi
 
 SHAREDIR=$MINGW_PREFIX/share/git
